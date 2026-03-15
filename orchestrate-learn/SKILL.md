@@ -165,30 +165,155 @@ I'll plan your first lesson now. Ready?
 
 ---
 
-## Step 4: Run the Session
+## Step 4: Run the Session (Conditional Flow)
 
-Once direction is confirmed, run the full session sequence. Announce each phase as it starts:
+Once direction is confirmed, announce the plan then follow the **conditional routing** below. Phases are not blindly sequential — each has a gate. Do not proceed to the next phase until the current gate is cleared.
 
 ```
 SESSION PLAN FOR TODAY
 ──────────────────────
 Goal: [today's specific, achievable end goal — one sentence]
 
-Phase 1 → /daily        (set goal + session blocks)
-Phase 2 → /socratic-tutor [topic]  (theory + Socratic questions)
-Phase 3 → /hands-on [exercise]     (practice from confirmed resources)
-Phase 4 → /memory-drill            (Anki cards + mnemonics)
-Phase 5 → /notes                   (save full session)
-Phase 6 → /examiner --session      (gap check)
+Phase 1 → /daily              set goal + session plan
+Phase 2 → /socratic-tutor     theory + Socratic understanding check
+          ↓ GATE: all concepts ✅ before proceeding
+Phase 3 → /hands-on           practice (skipped if not applicable)
+          ↓ GATE: gaps loop back to Phase 2 automatically
+Phase 4 → /memory-drill       Anki cards
+Phase 5 → /notes              save session
+Phase 6 → /examiner           final gap check + goal status
 
 Estimated time: [N] min
 ──────────────────────
 Starting Phase 1...
 ```
 
-Then invoke each skill in order. Between phases, output a short transition:
+---
+
+### Phase 1 — Daily Plan
+
+Execute `/daily` logic. Set today's measurable end goal, build timed session plan, create session file with header.
+
+---
+
+### Phase 2 — Theory + Understanding Gate
+
+Execute `/socratic-tutor` logic for today's topic. This includes the explanation, Socratic checkpoint questions, and follow-up on the learner's answers.
+
+**After each concept's checkpoint**, check the `Status:` line written to `## Theory Notes` in the session file:
+
+- **`✅ understood`** → continue to the next concept in the topic, or if all concepts done:
+  ```
+  ✅ Theory gate cleared — all concepts confirmed.
+  ```
+  Proceed to Phase 3.
+
+- **`🔄 needs reinforcement`** → stay in Phase 2. Re-explain using a different angle (different analogy, different example from confirmed resources). Ask the checkpoint question again in a simpler form. Do this up to 2 more times.
+
+- **`❌ needs re-teaching`** → stay in Phase 2. Invoke `/unstuck` logic to diagnose the root cause (vocabulary gap? missing prerequisite? notation confusion?). Address the root cause first, then re-explain the concept. Re-check.
+
+- **3 failed attempts on the same concept** → escalate:
+  ```
+  ⏸ We've been stuck on [concept] for 3 rounds.
+  This usually means a prerequisite is missing.
+
+  Options:
+    A: Identify and cover the prerequisite now (adds ~[N] min)
+    B: Mark this concept as ❌ carry-forward and move on today
+    C: Switch to /feynman — explain it to me in your own words first
+  ```
+  Wait for choice. Execute it. Re-check after.
+
+Only advance to Phase 3 when ALL concepts in today's topic are `✅ understood`.
+
+---
+
+### Phase 3 — Hands-On Practice (conditional)
+
+**First, determine if hands-on applies to today's concept:**
+
+Hands-on IS applicable:
+- Writing or modifying code / smart contracts / configs
+- Tracing a lifecycle or state machine through concrete steps
+- Security audit or vulnerability finding
+- System/API design with verifiable output
+- Any "implement X" or "debug Y" style objective
+
+Hands-on is NOT applicable (skip to Phase 4):
+- Pure conceptual background (history, motivation, "why X exists")
+- Reading and understanding a spec or whitepaper section only
+- Topics explicitly marked as "theory-only" in LEARNER.md
+
+If borderline, ask:
 ```
-✅ Phase [N] complete → starting Phase [N+1]...
+Today's concept "[concept]" — do you want hands-on practice?
+  A: Yes, give me an exercise (recommended)
+  B: No, this was theory-only — move to memory drill
+```
+
+**If applicable, execute `/hands-on` logic.** Present the exercise, wait for submission, review.
+
+**After the review**, check every `Status:` line in `## Practice Log`:
+
+- **All `✅ complete`**:
+  ```
+  ✅ Practice gate cleared. Moving to memory drill.
+  ```
+  Proceed to Phase 4.
+
+- **Any `🔄 needs revision`** → output:
+  ```
+  ⏸ Practice gap: [specific issue found in review]
+
+  What do you want to do?
+    A: Fix and resubmit (stay in hands-on)
+    B: Loop back to theory — re-explain [specific gap concept]
+    C: Note the gap and move on — I'll revisit next session
+  ```
+  Wait for choice. After A or B resolves, re-check Practice Log status.
+
+- **Any `❌ needs re-teaching`** → **automatically route back to theory, no choice offered**:
+  ```
+  ❌ This exercise revealed a foundational gap in [concept].
+  Going back to /socratic-tutor for [concept] now.
+  ```
+  Execute socratic-tutor logic for that specific concept. Clear the theory gate for it. Then return to the same exercise in hands-on.
+
+---
+
+### Phase 4 — Memory Drill
+
+Execute `/memory-drill` logic. Generate Anki cards only for concepts marked `✅ understood`. Save to `study-notes/anki/[date].csv`.
+
+---
+
+### Phase 5 — Notes
+
+Execute `/notes` logic. Compile full session notes. Update PROGRESS.md lesson log row.
+
+---
+
+### Phase 6 — End-of-Session Exam
+
+Execute `/examiner --session` logic. This sets the `Status: ✅ ACHIEVED / 🔄 PARTIAL / ❌ NOT ACHIEVED` marker that `/orchestrate-learn` reads next session.
+
+Output session close:
+```
+SESSION COMPLETE
+────────────────
+Goal: "[goal]"
+Status: [✅ ACHIEVED / 🔄 PARTIAL / ❌ NOT ACHIEVED]
+Gaps to carry forward: [list or "none"]
+Next session: [continue [topic] / advance to [next topic]]
+
+Notes saved. See you next session.
+────────────────
+```
+
+Commit:
+```bash
+git add study-notes/
+git commit -m "learn($(date +%Y-%m-%d)): [topic] — [✅ achieved / 🔄 partial / ❌ not achieved]"
 ```
 
 ---

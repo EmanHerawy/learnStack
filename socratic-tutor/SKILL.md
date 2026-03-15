@@ -164,7 +164,7 @@ Wait for their answer. Respond the same way as Step 4.
 
 ---
 
-## Step 6: Resource Citation Summary
+## Step 6: Resource Citation Summary + Theory Status
 
 At the end of the theory block, output a citation list:
 
@@ -177,6 +177,18 @@ SOURCES USED THIS BLOCK
 Recommended follow-up reading: [specific section/URL from confirmed resources]
 If anything above seems off: verify in [primary resource URL]
 ```
+
+Then write the top-level theory status to the session file. This is the signal `/orchestrate-learn` reads at the Phase 2 gate:
+
+```markdown
+## Theory Status
+- Status: ✅ CLEARED / 🔄 NEEDS_WORK
+- Concepts cleared: [list]
+- Concepts needing work: [list or "none"]
+```
+
+Set `✅ CLEARED` only if **every** concept in the topic has `Status: ✅ understood` in `## Theory Notes`.
+Set `🔄 NEEDS_WORK` if any concept is `🔄 needs reinforcement` or `❌ needs re-teaching`.
 
 ---
 
