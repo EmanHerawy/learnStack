@@ -349,3 +349,15 @@ git commit -m "learn([date]): complete session — [topic] — [✅ achieved / �
 - **Never invent the "next topic."** Derive it from the learning plan in PROGRESS.md, or ask.
 - **The session goal must be achievable in today's time budget.** Read the learner's weekly hours / session length from LEARNER.md — don't plan a 3-hour lesson for a 45-minute session.
 - **Every session ends with /notes and /examiner.** No exceptions. Without these, the next session can't read history.
+
+## Optional: Interview Simulation
+
+After any session — or on a dedicated review day instead of a new lesson — the learner can run:
+
+```
+/interview-sim                        ← test everything covered so far
+/interview-sim --topic [topic]        ← drill a specific topic
+/interview-sim --type rapid-fire      ← quick breadth check
+```
+
+Suggest this after 3+ completed sessions, or when the learner asks "am I ready?" or wants to test themselves. The simulation reads the same session history and only tests concepts marked `✅ understood`. It tracks scores across runs so the learner can see improvement over time.
