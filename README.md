@@ -59,6 +59,42 @@ Reads your full history, shows you what you've covered so far, detects whether y
 
 The goal status written by `/examiner` is what `/orchestrate-learn` reads tomorrow to decide whether to continue or advance. This is the continuity mechanism.
 
+**After a few sessions, test yourself:**
+```
+/interview-sim
+```
+Reads everything you've learned so far, runs a scored interview simulation, and tracks your improvement across runs (run 1: 45% → run 2: 62% → ...).
+
+## Session flow
+
+```
+/orchestrate-learn
+│
+├─► Reads LEARNER.md + PROGRESS.md + last session notes
+│
+├─► Shows "where we are" summary
+│
+├─► Confirms direction (continue unfinished / advance / choose)
+│
+└─► Runs the session with understanding gates:
+      /daily              → today's concrete end goal + timed plan
+      /socratic-tutor     → theory + Socratic check
+                            ↓ gate: all concepts ✅ before proceeding
+      /hands-on           → practice (if applicable)
+                            ↓ gate: gaps auto-route back to theory
+      /memory-drill       → Anki cards + mnemonics
+      /notes              → save session notes, update PROGRESS.md
+      /examiner --session → gap check, marks goal ✅ / 🔄 / ❌
+```
+
+**Anytime — test what you've learned:**
+```
+/interview-sim                      ← all covered topics, screening format
+/interview-sim --topic [topic]      ← drill one topic
+/interview-sim --type deep-dive     ← harder questions + follow-ups
+/interview-sim --type rapid-fire    ← 10–12 quick questions, breadth check
+```
+
 ## Skills
 
 | Skill | Role | When |
@@ -66,10 +102,11 @@ The goal status written by `/examiner` is what `/orchestrate-learn` reads tomorr
 | `/profile` | Profile builder | First session, or when goals change |
 | `/orchestrate-learn` | Daily conductor | Start of every day |
 | `/daily` | Session planner | Sets today's goal + timed blocks |
-| `/socratic-tutor` | Theory + Socratic Q | Main teaching block |
-| `/hands-on` | Practice | After theory |
+| `/socratic-tutor` | Theory + Socratic Q | Main teaching block (understanding-gated) |
+| `/hands-on` | Practice | After theory clears the understanding gate |
 | `/memory-drill` | Anki + mnemonics | After any lesson |
 | `/examiner` | Gap finder + weekly review | End of session / end of week |
+| `/interview-sim` | Interview simulation + score tracking | After 3+ sessions, or to test readiness |
 | `/feynman` | Simplify + rebuild | When stuck, or abstraction feels hard |
 | `/unstuck` | Root cause diagnosis | When stuck and don't know why |
 | `/notes` | Save everything | End of every session |
@@ -78,17 +115,23 @@ The goal status written by `/examiner` is what `/orchestrate-learn` reads tomorr
 
 ```
 study-notes/
-├── LEARNER.md              ← profile (all skills read this)
-├── PROGRESS.md             ← lesson log — what's done, what's next
+├── LEARNER.md                       ← profile (all skills read this)
+├── PROGRESS.md                      ← lesson log — what's done, what's next
+├── INTERVIEW_PROGRESS.md            ← interview simulation score history
 ├── sessions/
-│   ├── 2026-03-15.md       ← full notes: theory, practice, Q&A, summaries
+│   ├── 2026-03-15.md                ← full notes: theory, practice, Q&A, summaries
 │   └── 2026-03-16.md
+├── interview-sims/
+│   ├── 2026-03-18-screening-1.md    ← full Q&A log + scorecard (run 1: 45%)
+│   └── 2026-03-21-screening-2.md    ← run 2: 62% (+17%)
 └── anki/
-    ├── 2026-03-15.csv      ← Anki import deck
+    ├── 2026-03-15.csv               ← Anki import deck
     └── 2026-03-16.csv
 ```
 
 Each session file contains: daily goal + status, theory notes, practice log, memory cards, every question asked and answered, one-paragraph summary, one-page reference card, key takeaways, and what to cover next.
+
+Each interview-sim file contains: all questions with difficulty rating, your answers verbatim, score per question (0–10), model answer with source citation, gap analysis, and final score.
 
 ## Install
 
@@ -107,6 +150,7 @@ Available learning skills:
 - /orchestrate-learn — start every learning session
 - /daily, /socratic-tutor, /hands-on, /memory-drill
 - /examiner, /feynman, /unstuck, /notes
+- /interview-sim — interview simulation with score tracking
 ```
 
 ## Hard rules (enforced by every skill)
@@ -152,6 +196,29 @@ Available learning skills:
 → "Unfinished: function visibility rules and entry functions"
 → "Continuing from where we left off..."
 → [continues the unfinished lesson]
+
+--- after week 1 (4 sessions complete) — test yourself ---
+
+/interview-sim
+→ Reads all ✅ understood concepts from 4 sessions
+→ "6 questions, Screening format, topics: object model, Coin lifecycle, Move modules"
+→ Q1: "What happens to a Coin object's ownership after a split?" → you answer
+→ Score: 7/10 — Good. Model answer shown with source.
+→ Q2: "What makes a function callable from a transaction?" → you answer
+→ Score: 4/10 — Partial. Gap identified.
+→ ... 4 more questions ...
+→ Final score: 52% — 🔄 Developing
+→ Gap: "entry functions" — run /socratic-tutor entry-functions
+
+--- week 2 (more sessions done) ---
+
+/interview-sim
+→ Final score: 68% — 🔄 Getting there  (+16% since run 1)
+
+--- week 3 ---
+
+/interview-sim
+→ Final score: 79% — ✅ Solid  (+27% since run 1)
 ```
 
 ## License
