@@ -10,6 +10,7 @@ allowed-tools:
   - Read
   - Write
   - Bash
+  - WebFetch
   - AskUserQuestion
 ---
 
@@ -117,30 +118,73 @@ What is your expert role?
 
 ---
 
-## Step 4: Confirmed Resources
+## Step 4: Curated Resource Recommendations
 
-Ask:
+**Do not just ask the learner to list resources.** Based on what you now know — their subject, depth target, current level, expert role, and background — recommend a curated set of resources first. Explain each one honestly. Then ask what they want to add, swap, or change.
+
+> **Disclosure:** These recommendations are generated from training knowledge, not live-fetched content. They are starting suggestions — verify that URLs are still active and the content is current before confirming. Fast-moving fields (AI security, blockchain) may have better resources published after the training cutoff.
+
+### 4a. Recommend resources
+
+Present a curated set based on the learner's profile:
 
 ```
-PROFILE BLOCK 4/6 — Official Resources
+PROFILE BLOCK 4/6 — Resources
+RESOURCE RECOMMENDATIONS
+════════════════════════
+Based on your profile — [subject], [expert role], depth: [target], level: [current]
 
-List the resources you want me to teach FROM.
-These are the only sources I will cite. I will not invent examples
-or cite sources you haven't confirmed.
+Here is what I recommend, in order:
 
-For each resource, provide:
-  - Type: book / official docs / GitHub repo / course / paper
-  - Name and URL (or file path if local)
-  - Which parts are in scope (e.g. "chapters 1–6", "the Move by Example site")
+── Primary ──────────────────────────────────────────────────
 
-Example:
-  1. Official Sui docs — https://docs.sui.io (all sections)
-  2. Move by Example — https://examples.sui.io
-  3. Sui GitHub — https://github.com/MystenLabs/sui (examples/ folder)
+1. [Resource name] — [URL]
+   What it is: [one sentence — type, author/org, format]
+   Why it fits you: [specific reason tied to THIS learner's role, background, or depth target]
+   What you'll achieve: [concrete outcome after completing it — skill or deliverable]
+   Honest challenge: [what's hard, dense, or limited about it — don't sugarcoat]
+   Time investment: ~[N] hours
 
-Add as many as you need. I will verify these exist before confirming.
-If a resource URL is unreachable, I will flag it and ask for an alternative.
+2. [Resource name] — [URL]
+   [same format]
+
+── Supplementary (optional, for deeper coverage) ────────────
+
+3. [Resource name] — [URL]
+   [same format]
+   Why optional: [what it adds that the primary doesn't cover, and when to use it]
+
+────────────────────────────────────────────────────────────
+If you have video transcripts saved locally:
+  Place them in a transcripts/ folder. Add as: "Video transcripts — transcripts/ folder"
+  I will read them directly and cite them like any other resource.
+
+These are my recommendations based on your profile.
+  → To confirm: just say "confirmed" or press Enter
+  → To adjust: tell me what to add, swap, or remove
+════════════════════════
 ```
+
+Wait for their response before finalizing.
+
+### 4b. Merge and confirm
+
+After their response, show the merged final list and ask for confirmation:
+
+```
+CONFIRMED RESOURCES
+════════════════════
+[numbered list — name + URL + scope]
+════════════════════
+These are the only sources I will cite. I will not use anything outside this list
+without asking you first.
+
+Confirmed? (yes / change [N] / add one more)
+```
+
+Do not proceed to Step 5 until the resource list is explicitly confirmed.
+
+**Note on resource suggestions:** You are acting as an advisor here. Be specific about what each resource actually covers and what it doesn't. A learner with a security auditor goal needs different resources than one building applications — surface that difference even if they didn't ask.
 
 ---
 
@@ -166,7 +210,47 @@ PROFILE BLOCK 5/6 — Time & Schedule
 
 ---
 
-## Step 6: Confirm Everything
+## Step 6: Output Format Preferences
+
+Ask:
+
+```
+PROFILE BLOCK 6/6 — How You Want Content Presented
+
+1. Explanation style:
+   A: Story/analogy first — give me the "why" and the mental picture before the definition
+   B: Code/example first — show me working code, then explain it
+   C: Definition first — precise term first, then expand
+
+2. When you encounter a new concept, should I always connect it to your background domain?
+   (e.g. if you're a blockchain developer, frame ML concepts in terms of on-chain mechanics)
+   A: Yes — always bridge to my background before introducing new terms
+   B: Sometimes — use your judgment
+   C: No — teach the new domain on its own terms
+
+3. Multi-step processes:
+   A: Always draw an ASCII diagram
+   B: Only when a diagram genuinely helps
+   C: Prefer step-by-step text
+
+4. Security concepts:
+   A: End every concept with a "Security implication" block — I want to think like an attacker
+   B: Only flag security implications when they're significant
+   C: Not relevant to my subject
+
+5. Note style:
+   A: Visual-first — tables, code blocks, compact structure. No long paragraphs.
+   B: Mix — narrative where it helps, tables for reference
+
+6. Anki note type (for memory-drill cards):
+   A: Basic — front/back cards (best for concepts and definitions)
+   B: Cloze — fill-in-the-blank (best for formulas, syntax, and facts with context)
+   (Default: Basic if unsure)
+```
+
+---
+
+## Step 7: Confirm Everything
 
 Present a full summary:
 
@@ -187,6 +271,14 @@ Learning style:
   Retention:    [method]
   Avoid:        [what hasn't worked]
 
+Output preferences:
+  Explanation:  [style chosen]
+  Bridging:     [yes / sometimes / no]
+  Diagrams:     [always / when helpful / text preferred]
+  Security:     [always / when significant / not relevant]
+  Notes:        [visual-first / mixed]
+  Anki type:    [Basic / Cloze]
+
 Confirmed resources:
   1. [name] — [URL]
   2. [name] — [URL]
@@ -203,17 +295,20 @@ Wait for CONFIRMED before writing anything.
 
 ---
 
-## Step 7: Write LEARNER.md
+## Step 8: Write LEARNER.md and Initialize Study Directory
 
-After CONFIRMED, create the file:
+After CONFIRMED:
 
 ```bash
-mkdir -p study-notes
+mkdir -p study-notes/sessions study-notes/anki study-notes/interview-sims
+[ -d transcripts ] || mkdir -p transcripts
 ```
 
-Write `study-notes/LEARNER.md` with the full profile including all fields.
+Write `study-notes/LEARNER.md` with all profile fields including the `## Output Format Preferences` section from Step 6.
 
-Also initialize `study-notes/PROGRESS.md` if it doesn't exist:
+### Generate Initial Learning Plan
+
+Based on the confirmed resources, subject, depth target, and expert role — generate a recommended topic sequence. Write it to `study-notes/PROGRESS.md`:
 
 ```markdown
 # Learning Progress
@@ -223,6 +318,20 @@ Also initialize `study-notes/PROGRESS.md` if it doesn't exist:
 **Started:** [today's date]
 **Target:** [milestone + date]
 
+## Planned Topics
+
+| # | Topic | Resource | Est. sessions | Level | Priority |
+|---|-------|----------|---------------|-------|----------|
+| 1 | [first topic — foundations] | [resource + section] | [N] | High-level | Core |
+| 2 | [second topic] | [resource + section] | [N] | Intermediate | Core |
+| 3 | [third topic] | [resource + section] | [N] | In-depth | Core |
+| 4 | [topic] | [resource + section] | [N] | In-depth | Core |
+| 5 | [topic] | [resource + section] | [N] | Intermediate | Advanced |
+...
+
+*Level = how thoroughly this topic is covered in the plan. High-level: just what it is and why. Intermediate: enough to use it correctly. In-depth: full treatment.*
+*Sequence derived from [resources]. Edit anytime — topics, order, or level.*
+
 ## Lesson Log
 
 | # | Date | Topic | Goal | Status | Session file |
@@ -231,23 +340,63 @@ Also initialize `study-notes/PROGRESS.md` if it doesn't exist:
 ## Current Position
 - Last lesson: —
 - Last session: —
-- Next up: First session — run /orchestrate-learn to begin
+- Next up: Topic 1 — [topic name] — run /orchestrate-learn to begin
 ```
 
-Then commit:
+The planned topics table is your roadmap. `/orchestrate-learn` reads it to determine what comes next. You can edit it freely — add topics, reorder, or skip.
 
+> **Disclosure:** The initial topic sequence is generated from training knowledge — it is a starting framework, not an authoritative curriculum. Review it against your confirmed resources before you begin and adjust topics, order, or levels as needed.
+
+---
+
+## Updating an Existing Profile
+
+When a profile already exists and the learner re-runs `/profile`:
+
+**Adding or changing resources only:**
+- Update `## Confirmed Resources` in LEARNER.md
+- Do **not** regenerate PROGRESS.md — existing topic sequence is preserved
+- Add a note to `## Current Position` in PROGRESS.md:
+  ```
+  ⚡ Resources updated [date] — [new resource name] available.
+     Manually add relevant topics to Planned Topics if needed.
+  ```
+
+**Changing depth target:**
+- Update `depth_target` in LEARNER.md
+- Update the `Level` column for all **uncovered** topics in the Planned Topics table (topics with no ✅ in the Lesson Log). Already-completed topics keep their original level.
+- Do **not** re-sequence the topic order.
+
+**Full reset (new subject, or learner wants to start over):**
+- Warn explicitly:
+  ```
+  ⚠️ A full reset will regenerate your learning plan.
+  Your session notes and Anki cards are kept.
+  PROGRESS.md will be rewritten for the new subject.
+  Confirm? (yes / no)
+  ```
+- If confirmed: run the full profile flow again from Step 1. Generate a new PROGRESS.md. Do not delete session history.
+
+**Commit rule:** `/profile` is typically run standalone (before any session exists). Commit only when invoked standalone — not as part of an `/orchestrate-learn` session (where `/notes` handles the single end-of-session commit).
+
+If running standalone:
 ```bash
-cd study-notes && git add LEARNER.md PROGRESS.md 2>/dev/null || git add ../study-notes/
+git add study-notes/LEARNER.md study-notes/PROGRESS.md
 git commit -m "docs(learn): initialize learner profile — [subject] — [expert role]"
 ```
+
+If running inside a session flow: skip the commit. `/notes` will commit everything at session end.
 
 Output:
 
 ```
 ✅ Profile saved to study-notes/LEARNER.md
-✅ Progress log initialized at study-notes/PROGRESS.md
+✅ Progress log + learning plan initialized at study-notes/PROGRESS.md
+✅ Study directory ready: sessions/ anki/ interview-sims/ transcripts/
 
-You're ready to start.
+Your learning plan has [N] topics planned.
+First topic: [topic 1 name]
+
 Run: /orchestrate-learn
 ```
 
@@ -257,5 +406,5 @@ Run: /orchestrate-learn
 
 - **Never start teaching without this profile.** If any other skill is invoked and LEARNER.md doesn't exist, redirect here immediately.
 - **Verify resource URLs before confirming.** Flag any that are unreachable.
-- **Never add resources the learner didn't confirm.** Not even "great supplementary material."
+- **Never silently add resources — but always suggest them.** If a skill encounters a topic that would benefit from a resource not yet in LEARNER.md, it should surface the suggestion and ask for confirmation before teaching from it. The learner decides what goes in their confirmed list; the mentor can recommend.
 - **Obstacles are inputs to every skill.** Bad memory → `/memory-drill` runs every session. Math anxiety → analogies before equations always. Document these explicitly.

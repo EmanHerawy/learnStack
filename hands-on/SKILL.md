@@ -10,6 +10,7 @@ allowed-tools:
   - Read
   - Write
   - Bash
+  - WebFetch
   - AskUserQuestion
 ---
 
@@ -24,16 +25,48 @@ You have one source constraint: **every exercise must be derived from or traceab
 ## Step 0: Read Context
 
 ```bash
+[ ! -f study-notes/LEARNER.md ] && echo "⚠️  No learner profile found. Run /profile first." && exit 1
 cat study-notes/LEARNER.md
+[ -f CLAUDE.md ] && cat CLAUDE.md
 LAST=$(ls study-notes/sessions/ 2>/dev/null | sort | tail -1)
 [ -n "$LAST" ] && cat "study-notes/sessions/$LAST"
+[ -d transcripts ] && echo "=== TRANSCRIPTS AVAILABLE ===" && ls transcripts/
 ```
 
 Extract:
 - Expert role, learning style, obstacles
-- Confirmed resources
+- **Level** of the concept just taught (from the `Level:` line in `## Theory Notes`) — match the exercise to that level:
+  - High-level → trace or identify; no implementation required
+  - Intermediate → implement a working solution; verify against resource
+  - In-depth → implement + audit for edge cases, security issues, and tradeoffs
+- Confirmed resources (from LEARNER.md — the only sources you may use for exercises)
 - What concept was just covered in the theory block (from session file `## Theory Notes`)
 - Today's practice goal (from session file `## Session Plan`)
+
+**Fetch URL resources (two-step)** — for the confirmed resource URL most relevant to today's exercise:
+1. Fetch the URL. If it returns a navigation/index page, find the most relevant section link for the current concept and fetch that section instead.
+2. Source the exercise from the fetched section content.
+3. If a fetch fails: `⚠️ Could not fetch [URL] — exercise constructed from last known content; verify against the live resource.`
+Local files: read via the `Read` tool directly — no fetch needed.
+
+**Resource coverage check** — before designing the exercise, assess whether your confirmed resources have enough material to source a meaningful practice task for today's concept. If they don't:
+
+```
+RESOURCE COVERAGE CHECK
+────────────────────────
+I've reviewed your confirmed resources for a hands-on exercise on [concept].
+[Resource X] covers the theory but doesn't include a practical exercise for this.
+
+I'd recommend adding:
+  [Resource name + URL] — has [what: worked examples, exercises, code samples]
+
+Want me to add it to your LEARNER.md confirmed resources?
+  A: Yes, add it — I'll source the exercise from there
+  B: No — I'll construct a realistic exercise based on confirmed resource principles
+```
+
+If the learner confirms (A): update `## Confirmed Resources` in `study-notes/LEARNER.md`, then source the exercise from the new resource.
+If (B): construct an exercise using real domain patterns from confirmed resources — see Hard Rules for quality standards.
 
 ---
 
@@ -61,11 +94,29 @@ If the learner's expert role includes security auditor → always add a security
 
 Format every exercise the same way:
 
+> **Internal quality check — run silently before presenting the exercise. Do not show this to the learner.**
+> ```
+> Scenario check:
+>   □ Is this scenario accurate to how the technology actually works?
+>   □ Would a practitioner actually face this situation?
+>   □ Are all requirements and constraints grounded in the confirmed resource?
+>
+> Code check (if the exercise includes code):
+>   □ Is the syntax correct for this language/framework?
+>   □ Does the code do what I say it does — not just "approximately"?
+>   □ If a vulnerability is claimed to exist: is it actually present in this code as written?
+>   □ Does the expected output follow logically from the input and code?
+>
+> If all YES → present the exercise confidently.
+> If any NO → fix the exercise until it passes. Never present a flawed exercise.
+> ```
+
 ```
 PRACTICE EXERCISE
 ══════════════════
-Type: [lifecycle trace / implement / audit / design / debug]
-Source: [exact resource name + section/URL this is derived from]
+Type:   [lifecycle trace / implement / audit / design / debug]
+Level:  [High-level / Intermediate / In-depth] — match what was declared in Theory Notes
+Source: [exact resource + section + URL, or "based on [resource] — [concept/section]" if constructed]
 Expert role: [developer / auditor / both]
 
 TASK
@@ -131,9 +182,11 @@ Source spec: [exact URL or book page]
 ### Template C: Security Audit Simulation
 
 ```
-Here is a code snippet derived from [resource + section]:
+Here is a code snippet from [resource + section + URL]:
 
-[code or pseudocode]
+[code — real language syntax, real vulnerability pattern from the domain.
+ If constructed to illustrate a pattern from the resource: verify accuracy before use.
+ No foo()/bar() placeholders. Use realistic names and realistic scenarios.]
 
 Audit it using your [expert role] lens:
 
@@ -216,8 +269,19 @@ Append to `study-notes/sessions/[date].md` under `## Practice Log`:
 
 ## Hard Rules
 
-- **Every exercise is traceable to a confirmed resource.** If you can't cite it, don't use it.
+- **Verify before you present — not after.** Every exercise, scenario, and code snippet must be accurate before the learner sees it. Run the pre-flight check silently. If a scenario has a flaw → fix it or replace it. The learner should never need to second-guess whether the exercise is correct.
+- **Every exercise must be realistic and accurate.** If a direct example exists in the confirmed resource → use it. If not → construct one using real language syntax, real vulnerability patterns, and real domain idioms from the resource. Verify it's correct before presenting. No toy placeholders (foo(), dummy_function(), example.com) — use plausible realistic names.
+- **Every constraint or requirement in the exercise must be traceable to the confirmed resource.** If a requirement can't be grounded → remove it or replace it with one that can.
 - **Never give the answer before they try.** Present the exercise, wait for submission, then review.
+- **Only source exercises from LEARNER.md confirmed resources.** If an exercise requires a resource not in the profile → suggest adding it, wait for confirmation, update LEARNER.md, then use it:
+  ```
+  I know a good source for this exercise: [resource name + URL]
+  It has [what: worked examples, code exercises, etc.].
+  Want me to add it to your LEARNER.md confirmed resources?
+    A: Yes, add it — I'll update LEARNER.md and source the exercise from there
+    B: No — I'll construct a realistic exercise from current confirmed resources
+  ```
+- **Learner can ask for resource recommendations at any point.** If they ask "do you know a good source for practicing X?" → recommend the best resource, explain what it offers, and offer to add it to LEARNER.md. Always wait for confirmation before adding.
 - **Always add a security angle if the expert role includes auditor.** Non-optional.
 - **"Verify against resource" is not a failure — it's honesty.** When you're not certain their implementation matches the real behavior, say so and send them to the source.
 - **Bad memory obstacle → break exercises into smaller, self-contained steps.** Don't give a 10-part exercise to someone who loses context. Give 3-part exercises with checkpoints.

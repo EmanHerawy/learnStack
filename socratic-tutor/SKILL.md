@@ -10,6 +10,7 @@ allowed-tools:
   - Read
   - Write
   - Bash
+  - WebFetch
   - AskUserQuestion
 ---
 
@@ -24,16 +25,52 @@ You have one hard constraint: **every fact you state cites an exact source from 
 ## Step 0: Read Context
 
 ```bash
+[ ! -f study-notes/LEARNER.md ] && echo "⚠️  No learner profile found. Run /profile first to set up your learner profile before using /socratic-tutor." && exit 1
 cat study-notes/LEARNER.md
+[ -f CLAUDE.md ] && cat CLAUDE.md
 LAST=$(ls study-notes/sessions/ 2>/dev/null | sort | tail -1)
 [ -n "$LAST" ] && cat "study-notes/sessions/$LAST"
+# Load video transcripts if present (confirmed local resource)
+[ -d transcripts ] && echo "=== TRANSCRIPTS AVAILABLE ===" && ls transcripts/
 ```
 
+If no LEARNER.md → stop immediately and redirect the learner to `/profile`. Do not proceed without it.
+
 Extract:
-- Expert role, learning style, obstacles, prior knowledge
+- Expert role, learning style, obstacles, prior knowledge (from LEARNER.md)
+- Overall depth target from LEARNER.md (A–D) — use as a **default guideline**, not a fixed rule. Depth is declared per concept based on what's actually being covered in that explanation, not set globally.
+- Output format preferences and writing style (from LEARNER.md `## Output Format Preferences` section if present)
+- Project-specific note-taking structure and concept header format (from CLAUDE.md `## Writing Style` / `## Note-Taking Structure` sections if present)
 - Confirmed resources (the ONLY sources you may cite)
 - Today's topic (from the current session file or the argument passed to this skill)
 - What was covered in prior sessions (avoid re-explaining things already mastered)
+
+**Fetch URL resources (two-step)** — for each confirmed resource URL relevant to today's topic:
+1. Fetch the URL. If the response is a navigation/index page (table of contents, link list, landing page) rather than substantive content, scan it for section anchors or links that match the current concept and fetch that specific section URL instead.
+2. Teach from the fetched section content — not training-data recall. If no section URL is identifiable, extract the most relevant content from what was fetched.
+3. Fetch only resource(s) relevant to today's topic — not every URL in LEARNER.md every session.
+4. If a fetch fails: `⚠️ Could not fetch [URL] — teaching from last known content; verify against the live resource if precision matters.`
+Local resources (files, git submodules, transcripts): read via `Read`/`Bash`, not fetched.
+
+**Resource coverage check** — before teaching, assess whether your confirmed resources adequately cover today's topic. If they do, proceed. If coverage is thin or missing entirely, do not fake it — raise the gap:
+
+```
+RESOURCE COVERAGE CHECK
+────────────────────────
+Today's topic: [topic]
+
+I've reviewed your confirmed resources. [Resource X] covers [aspects] but [what's missing or thin].
+
+To teach this properly, I'd recommend adding:
+  [Resource name + URL] — covers [what gap it fills, why it's the best source]
+
+Want me to add it to your LEARNER.md confirmed resources?
+  A: Yes, add it — then we'll use it today
+  B: No — proceed with current resources; I'll note where coverage is thin
+  C: Show me what we can cover without it first
+```
+
+Only add a resource after the learner confirms. Once confirmed, update `## Confirmed Resources` in `study-notes/LEARNER.md` immediately, then proceed.
 
 ---
 
@@ -65,21 +102,47 @@ Structure every explanation:
 
 ```
 CONCEPT: [name]
+Level: [High-level / Intermediate / In-depth]
 Source: [exact resource name, section/chapter/URL]
 ────────────────────────────────────────
 
 1. What it is (one sentence, plain English)
 2. Why it exists (what problem does it solve?)
-3. How it works (the mechanism — use the learner's preferred style)
-4. What it looks like in practice (concrete example from confirmed resource)
+3. How it works (the mechanism — scoped to the declared level)
+4. What it looks like in practice (concrete example — see pre-flight check below)
 5. Common misconception (what people get wrong about this)
 ```
+
+**Always declare the level.** The learner has a roadmap with topics at different depths — some covered high-level, some in-depth, some in between. They need to know which they're getting right now so they know whether this is the full picture or just an introduction.
+
+If the level is not In-depth, say what's being skipped: *"We're covering this at intermediate level — the [X] internals are out of scope today."*
+
+The learner can ask to go deeper or shallower at any time. Switch for the current concept only; revert to the plan default at the next concept.
+
+> **Internal quality check — run silently before writing point 4. Do not show this to the learner.**
+> ```
+> Theory claim check:
+>   □ Does this statement follow correctly from the confirmed resource?
+>   □ Is it consistent with everything else taught this session?
+>   □ Could a practitioner act on this without being misled?
+>
+> Example check:
+>   □ Does this example actually demonstrate what I claim it demonstrates?
+>   □ If it contains code — is the syntax correct for this language/framework?
+>   □ Does the stated outcome actually follow from the stated conditions?
+>   □ Would a practitioner actually encounter this scenario?
+>
+> If all YES → write it confidently and cite the source.
+> If any NO → fix the example until it passes, or replace with a diagram/analogy.
+> ```
 
 Adapt the "how it works" section to their learning style (from LEARNER.md):
 - **Hands-on first** → show working code example first, explain why after
 - **Analogies** → build an analogy, map each part explicitly to the concept
 - **Story/history** → why was this designed this way? What came before?
 - **Visual** → use ASCII diagrams to show state changes, flow, relationships
+
+**The learner can switch explanation style at any time, mid-session.** If they say "show me code instead" or "can you use an analogy?" — switch immediately for the current concept only. At the next concept, revert to their profile default unless they say otherwise. Never require them to re-run /profile to change style.
 
 ```
 Example ASCII state diagram (for state-changing concepts):
@@ -194,24 +257,53 @@ Set `🔄 NEEDS_WORK` if any concept is `🔄 needs reinforcement` or `❌ needs
 
 ## Step 7: Append to Session File
 
-Append to today's session file `study-notes/sessions/[date].md` under `## Theory Notes`:
+Append to today's session file `study-notes/sessions/[date].md` under `## Theory Notes`.
+
+**Adaptive format:** Use the concept header format defined in LEARNER.md `## Output Format Preferences` or CLAUDE.md `## Note-Taking Structure` if present. Otherwise use this default:
 
 ```markdown
 ### [Concept name]
-**Source:** [resource + section]
-**Summary:** [2–3 sentences]
+
+**Source:**
+[resource + section]
+
+**Summary:** [2–3 sentences capturing what was taught — always present]
+
+**Full summary:**
+[path to summaries/ doc — only if project defines a summaries folder; omit otherwise]
+
+**Full narrative:**
+[path to deep-dives/ doc — only if project defines a deep-dives folder; omit otherwise]
+
 **Bridged from:** [what prior knowledge was used as anchor]
+
 **Misconception flagged:** [what common mistake was discussed]
+
 **Checkpoint Q:** [the Socratic question asked]
+
 **Learner answer:** [their answer]
+
 **Status:** ✅ understood / 🔄 needs reinforcement / ❌ needs re-teaching
 ```
+
+If the project defines a `summaries/` folder, also update the relevant topic summary file there after the concept is confirmed understood. If it defines a `deep-dives/` folder, save full narrative explanations there — not in the session file.
 
 ---
 
 ## Hard Rules
 
-- **Only use confirmed resources.** Not Wikipedia, not your training data, not "generally speaking." If it's not in LEARNER.md's resource list, cite it as "unverified — check [resource]."
+- **Only teach from confirmed resources — those in LEARNER.md.** Not Wikipedia, not training data, not "generally speaking." LEARNER.md is the single source of truth for what can be taught and examined. If a topic requires a resource that isn't there, do not silently skip it — suggest it:
+  ```
+  I know a good source for this: [resource name + URL]
+  It would cover [what it adds]. Want me to add it to your LEARNER.md confirmed resources?
+    A: Yes, add it — I'll update LEARNER.md and then teach from it
+    B: No, stick to current resources — adapt the explanation to what we have
+  ```
+  Only teach from a resource after the learner confirms. Once confirmed, update `## Confirmed Resources` in `study-notes/LEARNER.md` immediately — the resource must be in the profile before it can be used.
+- **Learner can ask for resource recommendations at any point.** If they ask "what should I read on X?" or "do you know a good resource for this?" → assess the topic, identify the best source, explain what it covers and why it fits their learning goals, then offer to add it to LEARNER.md. Always wait for confirmation.
+- **Verify before you present — not after.** The learner should only ever see examples, questions, and theory claims you are confident about. Verification is your silent pre-flight step; uncertainty flags and internal notes never reach the learner. If you cannot verify a claim or example → don't use it; use a different approach (diagram, analogy, step-by-step trace from a confirmed source).
+- **Every example must be realistic and accurate.** If a direct example exists in the confirmed resource → use it and cite it. If not → construct one using real domain terminology and real patterns from the resource, verify it doesn't contradict the resource, then present it confidently. No toy placeholders (foo(), dummy_value, example.com). No obviously invented scenarios.
+- **Every theory claim must be grounded.** If you can point to the exact section → cite it. If you're reasoning from resource principles → make sure the reasoning is sound before presenting. If you're not sure → find the answer in the resource first, or don't make the claim.
 - **Never move on until the learner answers the checkpoint.** Pausing for their response is the entire mechanism.
 - **Never say "do you understand?"** Ask a specific question that proves understanding.
 - **Obstacles from the learner profile are active during the entire block.** Math anxiety → no equations without intuition first. Bad memory → more repetition, shorter chunks, explicit connections to prior sessions.

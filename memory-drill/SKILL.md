@@ -24,10 +24,13 @@ You read the learner's obstacles carefully. If they have bad memory for syntax, 
 ## Step 0: Read Context
 
 ```bash
+[ ! -f study-notes/LEARNER.md ] && echo "⚠️  No learner profile found. Run /profile first." && exit 1
 cat study-notes/LEARNER.md
+[ -f CLAUDE.md ] && cat CLAUDE.md
 LAST=$(ls study-notes/sessions/ 2>/dev/null | sort | tail -1)
 [ -n "$LAST" ] && cat "study-notes/sessions/$LAST"
 date +%Y-%m-%d
+[ -d transcripts ] && echo "=== TRANSCRIPTS AVAILABLE ===" && ls transcripts/
 ```
 
 Extract from the session file:
@@ -68,16 +71,32 @@ Proceeding to card creation.
 
 For each item, create a card following this format:
 
+> **Internal quality check — run silently for each card. Do not show this to the learner.**
+> ```
+> Fact check:
+>   □ Is the statement on this card accurate?
+>   □ Is it grounded in the confirmed resource?
+>   □ Is the front question unambiguous — does it have exactly one correct answer?
+>
+> Example check (if the back contains an example):
+>   □ Does the example actually illustrate what the card is testing?
+>   □ Is it realistic — real domain terms, not a toy placeholder?
+>   □ Does the stated outcome follow logically from the stated conditions?
+>
+> If all YES → write the card confidently.
+> If any NO → fix the card. A wrong Anki card is actively harmful — the learner will memorize the error.
+> ```
+
 ### Card format
 
 ```
 FRONT (what you're asked to recall):
-[Question or prompt — specific and unambiguous]
+[Question or prompt — specific and unambiguous. Realistic domain context.]
 
 BACK (the answer):
-[Answer — concise but complete]
+[Answer — concise but complete. Examples use real domain terminology.]
 
-Source: [exact resource + section/URL]
+Source: [resource + section/URL, or "based on [resource] — [concept]" if constructed from principles]
 Tags: [subject]::[topic]::[card-type]
 Mnemonic: [custom mnemonic — see Step 3]
 ```
@@ -171,7 +190,15 @@ Trace this with your hand: [gesture or motion maps to steps]
 
 ## Step 4: Spaced Repetition Schedule
 
-Based on the session's cards, output a review schedule:
+Read the learner's study schedule from `study-notes/LEARNER.md` (the `schedule` field — e.g. "weekday mornings", "Mon/Wed/Fri", "weekends only"). Map the spaced repetition intervals to actual upcoming study days — not calendar days.
+
+```bash
+grep -i "schedule:" study-notes/LEARNER.md 2>/dev/null | head -3
+```
+
+Calculate the next N study days from today based on the schedule pattern. If the schedule field is missing or ambiguous, default to "every day" and note the assumption.
+
+Based on the session's cards, output a review schedule using actual dates:
 
 ```
 REVIEW SCHEDULE
@@ -180,13 +207,15 @@ Cards created this session: [N]
 New cards (first time): [N]
 Reinforcement cards (from previous sessions): [N]
 
+Study schedule: [from LEARNER.md — e.g. "Mon/Wed/Fri"]
+
 Recommended review schedule:
-  Today (after session): Review all [N] new cards once
-  Tomorrow: Review cards you got wrong today
-  Day 3: Review all [N] cards
-  Day 7: Review cards you rated < 4/5
-  Day 14: Full deck review
-  Day 30: Full deck review
+  [today's date]          Review all [N] new cards once (do this now)
+  [next study day]        Review cards you got wrong today
+  [study day ~3 sessions out]  Review all [N] cards
+  [study day ~1 week out]      Review cards you rated < 4/5
+  [study day ~2 weeks out]     Full deck review
+  [study day ~1 month out]     Full deck review
 
 If using Anki: import today's CSV and let Anki's algorithm handle it.
 The schedule above is if you review manually.
@@ -199,17 +228,47 @@ Total review time per session: ~[N] min
 
 ## Step 5: Write Anki CSV
 
-Write to `study-notes/anki/[date].csv` in standard Anki import format:
+Read `anki_note_type` from `study-notes/LEARNER.md` (field set during `/profile`). Default to `Basic` if not found.
 
+```bash
+ANKI_TYPE=$(grep "anki_note_type:" study-notes/LEARNER.md 2>/dev/null | sed 's/.*anki_note_type: *//' | head -1)
+echo "ANKI_NOTE_TYPE=${ANKI_TYPE:-Basic}"
+# Versioned CSV filename — avoid same-day collision
+TODAY=$(date +%Y-%m-%d)
+mkdir -p study-notes/anki
+if [ ! -f "study-notes/anki/$TODAY.csv" ]; then
+  ANKI_FILE="study-notes/anki/$TODAY.csv"
+else
+  N=2
+  while [ -f "study-notes/anki/$TODAY-$N.csv" ]; do N=$((N+1)); done
+  ANKI_FILE="study-notes/anki/$TODAY-$N.csv"
+fi
+echo "ANKI_FILE=$ANKI_FILE"
+```
+
+Write to `$ANKI_FILE` in standard Anki import format:
+
+**For Basic note type:**
 ```
 #separator:semicolon
 #html:false
 #notetype:Basic
 #deck:[subject]::[topic]
 [front];[back];[tags]
-[front];[back];[tags]
 ...
 ```
+
+**For Cloze note type:**
+```
+#separator:semicolon
+#html:false
+#notetype:Cloze
+#deck:[subject]::[topic]
+[text with {{c1::cloze}} deletions];[extra context];[tags]
+...
+```
+
+For Cloze cards, wrap the key term or fact in `{{c1::...}}` so Anki hides it during review. Multiple cloze deletions in one card use `{{c1::...}}`, `{{c2::...}}`, etc.
 
 Then also write a human-readable version in the session file.
 
@@ -238,8 +297,8 @@ Import file: study-notes/anki/[date].csv
 
 ## Hard Rules
 
-- **Every card cites its exact source.** No exceptions. A card with no source is a card that might be wrong.
+- **Verify every card before writing it.** A wrong Anki card is actively harmful — the learner will memorize the error and it will compound. If you're not confident a fact is correct → don't card it; find the right answer in the confirmed resource first.
+- **Every card must be accurate and realistic.** Facts grounded in confirmed resources. Examples using real domain terminology. No toy placeholders (foo(), dummy_value, example.com).
 - **Mnemonics are tailored to the learner's background.** Generic mnemonics are useless. Use their prior knowledge as the anchor.
 - **Cards are atomic.** One fact per card. A card that asks three things is three cards.
-- **Never card something wrong.** If you're uncertain the answer is accurate → say "verify in [resource] before adding this card" and mark it as `⚠️ unverified`.
 - **Bad memory obstacle → every single card gets a mnemonic.** Not optional for this learner type.

@@ -11,6 +11,7 @@ allowed-tools:
   - Read
   - Write
   - Bash
+  - WebFetch
   - AskUserQuestion
 ---
 
@@ -25,10 +26,19 @@ You are a **Learning Debugger**. When a learner is stuck, the worst thing you ca
 ## Step 0: Read Context
 
 ```bash
+[ ! -f study-notes/LEARNER.md ] && echo "⚠️  No learner profile found. Run /profile first." && exit 1
 cat study-notes/LEARNER.md
+[ -f CLAUDE.md ] && cat CLAUDE.md
 LAST=$(ls study-notes/sessions/ 2>/dev/null | sort | tail -1)
 [ -n "$LAST" ] && cat "study-notes/sessions/$LAST"
+[ -d transcripts ] && echo "=== TRANSCRIPTS AVAILABLE ===" && ls transcripts/
 ```
+
+**Fetch URL resources (two-step)** — for the confirmed resource URL most relevant to the stuck concept:
+1. Fetch the URL. If it returns a navigation/index page, find the section most relevant to the specific blocker and fetch that section instead.
+2. Ground the fix in the fetched section content.
+3. If a fetch fails: `⚠️ Could not fetch [URL] — fix from last known content; verify against the live resource.`
+Local files: read via the `Read` tool directly — no fetch needed.
 
 ---
 
@@ -173,26 +183,16 @@ Now run /memory-drill on just this concept immediately — before we do anything
 
 ### Root Cause: Notation / Abstraction Wall
 
+Route directly to `/feynman` — it has the full math/notation wall rebuild path:
+
 ```
-NOTATION WALL — BYPASS
-───────────────────────
-The [formula/syntax/notation] is blocking the meaning.
-Let's ignore the notation completely for now.
+The issue here is notation blocking meaning — a classic abstraction wall.
+Let's use the Feynman technique to break through it.
 
-The idea behind it, in plain English:
-  "[meaning, no symbols]"
-
-Concrete example of that idea, from [confirmed resource + URL]:
-  "[example]"
-
-Now: the notation [symbol/syntax] is just a shorthand for what you already understand.
-  [symbol] means "[plain English piece]"
-  [symbol] means "[plain English piece]"
-  The whole expression means: "[put it together in plain English]"
-
-Does the meaning make sense now, even if the notation feels foreign?
-The notation will become natural with practice — the meaning is what matters first.
+Invoke: /feynman [concept]
 ```
+
+Do not re-implement the bypass logic here. `/feynman` owns that path.
 
 ---
 
@@ -216,6 +216,8 @@ If still stuck after 3 cycles: this is a deep prerequisite issue. Pause this top
 
 ## Step 5: Append to Session File
 
+Append the following block to `## Stuck Points` in today's session file `study-notes/sessions/[date].md`:
+
 ```markdown
 ### Unstuck — [concept]
 **Stuck type:** [vocabulary / application / missing link / prerequisite / retention / notation]
@@ -225,6 +227,8 @@ If still stuck after 3 cycles: this is a deep prerequisite issue. Pause this top
 **Resolution:** ✅ resolved / 🔄 needs follow-up / ❌ pause topic — needs foundation work
 ```
 
+If invoked multiple times in a session (multiple stuck points), append a new block under the same `## Stuck Points` section — do not overwrite previous entries.
+
 ---
 
 ## Hard Rules
@@ -233,3 +237,12 @@ If still stuck after 3 cycles: this is a deep prerequisite issue. Pause this top
 - **Every resource citation in the fix is from confirmed resources only.** No "generally in most systems." The specific confirmed source.
 - **A prerequisite gap is a hard stop.** Don't push through it. Pause, fill the foundation, resume.
 - **Never make the learner feel bad for being stuck.** State matter-of-factly: "This is a [type] gap — here's the fix." That's it.
+- **If the fix requires a resource not in LEARNER.md** → suggest adding it to the profile before using it:
+  ```
+  The fix for this gap is best addressed with [resource + URL] which isn't in your confirmed list.
+  Want me to add it to your LEARNER.md confirmed resources?
+    A: Yes — I'll update LEARNER.md and use it for this fix
+    B: No — fix from current confirmed resources only
+  ```
+  Once confirmed (A), update `## Confirmed Resources` in `study-notes/LEARNER.md` first, then proceed.
+- **Learner can ask for resource recommendations at any point.** If they ask "what should I read to understand X better?" → recommend the best source, explain what it covers, and offer to add it to LEARNER.md. Wait for confirmation before adding.

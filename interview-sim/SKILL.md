@@ -54,25 +54,78 @@ If no sessions exist → stop:
 Run /orchestrate-learn to start your first session.
 ```
 
+### Handle `--review [N]` mode
+
+If the `--review [N]` flag is passed, **do not run a new interview**. Instead:
+
+```bash
+ls study-notes/interview-sims/ 2>/dev/null | sort | cat -n
+```
+
+Display the simulation list:
+```
+PAST SIMULATION RUNS
+──────────────────────
+[1]  [filename] — [date] — [type] — [score]
+[2]  [filename] — ...
+```
+
+- If N is a valid number in the list → read and display that file's scorecard and full Q&A log. Format it cleanly. Stop.
+- If N is not specified → ask: "Which run do you want to review? (1–N)"
+- If N is out of range → show the list and ask again.
+
+After displaying the run, ask: "Want to run a new simulation now? (yes / no)". If yes, proceed with Step 1 below. If no, stop.
+
 ---
 
-## Step 1: Build Topic Inventory
+## Step 1: Build Topic Inventory with Decay Scores
 
-From the session files, extract every concept marked `Status: ✅ understood` in `## Theory Notes` sections. Discard concepts marked `🔄` or `❌` — don't test what was never solidly learned.
+From the session files, extract every concept marked `Status: ✅ understood` in `## Theory Notes`. Note the date of the session file it came from. Discard `🔄` and `❌` concepts.
+
+**Apply decay** — for each concept, calculate an effective score based on how long ago it was confirmed. Raw score is 10 (fully understood at time of learning). Decay reduces it over time without review:
+
+| Days since confirmed ✅ | Retention multiplier | Effective score |
+|---|---|---|
+| 0–7 days | 1.0 | 10/10 — fresh |
+| 8–14 days | 0.85 | ~8–9/10 |
+| 15–28 days | 0.65 | ~6–7/10 |
+| 29–56 days | 0.45 | ~4–5/10 |
+| 57+ days | 0.25 | ~2–3/10 — needs urgent review |
+
+**Decay baseline per concept** — check `study-notes/RETENTION_LOG.md` for the most recent confirmation of each concept:
+
+```bash
+cat study-notes/RETENTION_LOG.md 2>/dev/null || echo "NO_RETENTION_LOG"
+```
+
+- If the concept appears in RETENTION_LOG.md → use the `Last confirmed` date as the decay baseline (confirmed by /examiner, /review, or a previous /interview-sim — whichever is most recent)
+- If not in RETENTION_LOG.md → use the original session date from `## Theory Notes`
+- Raw score: read the `Last score` field directly — all writers use N/10 format. If the field is missing or unparseable, use 10 as the default.
+
+Display the inventory with effective scores:
 
 ```
 TOPICS AVAILABLE FOR INTERVIEW
 ────────────────────────────────
-[From session analysis:]
-✅ [concept 1] — covered [date] — [source]
-✅ [concept 2] — covered [date] — [source]
+[concept 1] — learned [date] — [N days ago] — effective: [N]/10 [🟢/🟡/🔴]
+[concept 2] — learned [date] — [N days ago] — effective: [N]/10 [🟢/🟡/🔴]
 ...
-
-Topics explicitly practiced in hands-on:
-✅ [exercise type] — [topic] — [date]
+  🟢 effective ≥ 7  — solid, test at normal difficulty
+  🟡 effective 4–6  — fading, prioritize in this session
+  🔴 effective < 4  — urgent, test hard + recommend /review before advancing
 
 [If --topic flag:] Filtering to: [topic]
 ```
+
+**Use effective scores to shape the session:**
+- 🔴 topics always get a question, regardless of interview type
+- 🟡 topics are prioritized over 🟢 topics when selecting questions
+- If all topics are 🔴, flag it before starting:
+  ```
+  ⚠️ Most of your covered topics have low effective retention scores.
+  Consider running /review before this simulation to re-activate memory first.
+  Proceed anyway? (yes/no)
+  ```
 
 If fewer than 3 confirmed concepts exist → warn:
 ```
@@ -142,6 +195,28 @@ For each question:
 
 Generate a question from the topic inventory. Match it to the target difficulty tier.
 
+> **Internal quality check — run silently for each question. Do not show this to the learner.**
+> ```
+> Question check:
+>   □ Does this question have a single clear correct answer?
+>   □ Is the scenario realistic — would a practitioner at [expert role] level actually face this?
+>   □ Is it grounded in the confirmed resource for this concept?
+>   □ Is it testing ability to apply, not just recall?
+>
+> Answer check:
+>   □ Do I know the correct answer?
+>   □ Does it follow logically from the question as written?
+>   □ Can I cite the source?
+>
+> Code check (if applicable):
+>   □ Is the syntax correct for this language?
+>   □ Does the code behave as described?
+>   □ If a bug/vulnerability is present: is it actually in the code as written, not implied?
+>
+> If all YES → write the question confidently.
+> If any NO → rework until it passes, or replace it.
+> ```
+
 **Question types by domain:**
 
 | Concept type | Question style |
@@ -166,7 +241,7 @@ Topic: [topic name]
 
 [If code snippet provided:]
 ```[language]
-[code]
+[code — real syntax, realistic scenario, verified accurate]
 ```
 
 Take your time. Answer when ready.
@@ -178,7 +253,7 @@ Take your time. Answer when ready.
 
 After receiving their answer, evaluate it against the confirmed resource for that concept.
 
-**Scoring rubric (0–10):**
+**Scoring rubric — Technical/Factual questions (0–10):**
 
 | Score | Label | Meaning |
 |---|---|---|
@@ -188,6 +263,20 @@ After receiving their answer, evaluate it against the confirmed resource for tha
 | 3–4 | 🔄 Weak | Some relevant knowledge but significant gaps or misconceptions. |
 | 1–2 | ❌ Miss | Mostly wrong or demonstrated a fundamental misunderstanding. |
 | 0 | ❌ Blank | No answer or "I don't know." |
+
+**Scoring rubric — System Design questions (System Design type only):**
+
+Design questions have no single correct answer. Score across 5 dimensions (0–2 each), total out of 10:
+
+| Dimension | 0 — Missing | 1 — Partial | 2 — Strong |
+|-----------|-------------|-------------|------------|
+| **Problem framing** | Jumps to solution immediately | Some requirements noted | Clear scope, explicit assumptions, ambiguity surfaced |
+| **Component design** | No structure | Some components named | Reasoned architecture with justified choices |
+| **Tradeoffs** | None mentioned | One tradeoff named | Multiple tradeoffs with alternatives |
+| **Scalability** | Not considered | Mentioned in passing | Bottlenecks identified, load-aware reasoning |
+| **Security** | Not mentioned | Risk mentioned | Attack surface, mitigations, monitoring addressed |
+
+Final score = sum of 5 dimensions. Output scores per dimension + total. Model answer shows what a strong candidate would cover for each dimension.
 
 **Output the evaluation immediately after their answer:**
 
@@ -224,7 +313,7 @@ For Screening and Deep Dive types, ask one follow-up based on their answer:
 Follow-up: [question]
 ```
 
-Score the follow-up response (0–5 scale, added to the question total — max Q score remains 10).
+Score the follow-up as its own row in the scorecard (0–10), separate from the main question score. Do not add it to the main question total — they are two independent data points. A learner who struggles on the main question but recovers on the follow-up gets credit for both separately.
 
 ---
 
@@ -241,9 +330,9 @@ Topics:  [list]
 
 QUESTION SCORES
 ────────────────────────────
-Q1  [topic]         [difficulty]    [N]/10  [✅/🔄/❌]
-Q2  [topic]         [difficulty]    [N]/10  [✅/🔄/❌]
-Q3  [topic]         [difficulty]    [N]/10  [✅/🔄/❌]
+Q1  [topic]  [difficulty]  effective:[N]/10  scored:[N]/10  [✅/🔄/❌]
+Q2  [topic]  [difficulty]  effective:[N]/10  scored:[N]/10  [✅/🔄/❌]
+Q3  [topic]  [difficulty]  effective:[N]/10  scored:[N]/10  [✅/🔄/❌]
 ...
 ────────────────────────────
 Total: [sum]/[max]
@@ -255,6 +344,13 @@ FINAL SCORE: [N%]
   [75–84%]  ✅ Solid — would likely pass a technical screen
   [85–94%]  ✅ Strong — competitive candidate
   [95–100%] ✅ Excellent — confident and precise answers
+
+RETENTION SNAPSHOT
+────────────────────────────
+[topic 1]  learned [N] days ago  effective retention: [N]/10 🟢/🟡/🔴
+[topic 2]  learned [N] days ago  effective retention: [N]/10 🟢/🟡/🔴
+...
+Topics needing urgent review (🔴 effective < 4): [list or "none"]
 
 PERFORMANCE HISTORY
 ────────────────────────────
@@ -269,12 +365,13 @@ PERFORMANCE HISTORY
 
 GAP ANALYSIS
 ────────────────────────────
-Topics to revisit:
-  🔄 [topic] — scored [N]/10 — suggested action: [/socratic-tutor / /hands-on / /feynman]
-  ❌ [topic] — scored [N]/10 — suggested action: dedicate a full session to this
+Topics to revisit (low score or high decay):
+  🔄 [topic] — scored [N]/10, effective [N]/10 — [N] days since learned
+     Action: [/socratic-tutor / /hands-on / /feynman]
+  ❌ [topic] — scored [N]/10 — Action: dedicate a full session to this
 
-Strong topics (keep reinforcing):
-  ✅ [topic] — scored [N]/10
+Strong topics:
+  ✅ [topic] — scored [N]/10, effective [N]/10
 
 NEXT STEPS
 ────────────────────────────
@@ -336,25 +433,48 @@ Append to `study-notes/INTERVIEW_PROGRESS.md` (create if missing):
 ```markdown
 # Interview Simulation Progress
 
-| Run | Date | Type | Topics | Score | Δ vs Last | Δ vs Best | File |
-|-----|------|------|--------|-------|-----------|-----------|------|
-| 1 | [date] | Screening | [topics] | 45% | — | — | [file] |
-| 2 | [date] | Screening | [topics] | 62% | +17% | +17% | [file] |
+| Run | Date | Type | Topics | Score | Avg effective | Δ vs Last | Δ vs Best | File |
+|-----|------|------|--------|-------|---------------|-----------|-----------|------|
+| 1 | [date] | Screening | [topics] | 45% | 8.2/10 | — | — | [file] |
+| 2 | [date] | Screening | [topics] | 62% | 6.1/10 | +17% | +17% | [file] |
 ```
 
-Commit:
+`Avg effective` = average effective (decayed) score of topics tested in that run. A high score on a run with low avg effective means you're retaining well despite time passing. A score drop alongside falling avg effective means decay — not regression in understanding.
+
+> **Architecture note:** `INTERVIEW_PROGRESS.md` is run history only — for trend tracking and motivation. `RETENTION_LOG.md` is the decay source of truth. Never use `INTERVIEW_PROGRESS.md` to calculate decay baselines.
+
+### Update RETENTION_LOG.md
+
+For every concept that scored **≥7/10** (✅ Good or Strong) in this simulation, upsert a row in `study-notes/RETENTION_LOG.md`:
+
+```markdown
+# Retention Log
+| Concept | First learned | Last confirmed | Last score | Confirmed by |
+|---------|--------------|----------------|------------|--------------|
+| [concept] | [original session date] | [today] | [N]/10 | /interview-sim |
+```
+
+Create the file if it doesn't exist. If the concept already has a row, update `Last confirmed` and `Last score` in place. Concepts that scored **<7 do not get updated** — a weak score confirms the decay was real, not a recall confirmation.
+
+**Commit rule:** `/interview-sim` is typically run standalone (on a dedicated review day). Commit only when invoked standalone — not as part of an `/orchestrate-learn` session (where `/notes` handles the single end-of-session commit).
+
+If running standalone:
 ```bash
-git add study-notes/interview-sims/ study-notes/INTERVIEW_PROGRESS.md
+git add study-notes/interview-sims/ study-notes/INTERVIEW_PROGRESS.md study-notes/RETENTION_LOG.md
 git commit -m "interview-sim($(date +%Y-%m-%d)): [type] — [N%] — [Δ vs last]"
 ```
+
+If running inside a session flow: skip the commit. `/notes` will commit everything at session end.
 
 ---
 
 ## Hard Rules
 
 - **Only test confirmed concepts.** Never ask about something the learner hasn't covered — it's demoralising and meaningless. Draw only from `✅ understood` items in session history.
+- **Verify before you ask — not after.** Every question must have a verified, correct answer before it's presented. This is internal. The learner should never be asked something you're not confident about, and should never see uncertainty flags.
+- **Every question and scenario must be realistic and accurate.** Real domain terminology, real conditions. If constructing a scenario → verify it's accurate before asking. No toy placeholders.
 - **Always show the model answer after scoring.** Even on a perfect answer. The model answer reinforces correct understanding and sometimes adds nuance.
-- **Every model answer cites a source.** If you can't cite it from the confirmed resources, mark it `[verify in: resource name]`.
+- **Every model answer cites a source.** If you cannot ground it in a confirmed resource → rework the answer until you can, or don't include that question.
 - **Score honestly.** A 7 means "would pass." A 5 means "wouldn't." Don't inflate scores.
 - **One question at a time.** Never batch multiple questions in one message. Wait for the answer before asking the next question.
 - **The progress history is cumulative.** Never overwrite — always append. The trend line (45% → 62% → 71%) is the most motivating thing in the system.

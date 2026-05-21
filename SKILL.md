@@ -1,12 +1,10 @@
 ---
-name: orchestrate-learn
+name: learnstack
 version: 1.0.0
 description: |
-  learnstack — personalized mentor system for learning anything. Reads your
-  learner profile and session history, shows what you've learned so far,
-  continues unfinished lessons or advances to the next one, then runs the
-  full session sequence: goal → theory → practice → memory → notes → exam.
-  Run /orchestrate-learn every day to start your session.
+  learnstack system overview and command reference. Entry point for new users.
+  Shows all available skills, the session flow, and how to get started.
+  To begin a session, run /orchestrate-learn. To set up a profile, run /profile.
 allowed-tools:
   - Bash
   - Read
@@ -36,13 +34,14 @@ learnstack turns Claude Code into a personalized learning mentor. Every skill re
 |-------|-------------|
 | `/profile` | First session, or when your goals change |
 | `/orchestrate-learn` | Start of every learning day |
+| `/review` | 5-min warm-up before every session — re-activates last session's key concepts |
 | `/daily` | Set today's specific goal and session plan |
 | `/socratic-tutor [topic]` | Main theory block |
 | `/hands-on [exercise]` | Practice block |
 | `/memory-drill` | After any lesson — Anki cards + mnemonics |
 | `/examiner` | End of session (`--session`) or end of week (`--weekly`) |
 | `/interview-sim` | Interview simulation — scored Q&A from all covered topics, tracks improvement across runs |
-| `/feynman [concept]` | When stuck or when abstraction feels hard |
+| `/feynman [concept]` | After theory block — always required before practice |
 | `/unstuck` | When stuck and you don't know why |
 | `/notes` | End of every session — saves everything |
 
@@ -50,12 +49,14 @@ learnstack turns Claude Code into a personalized learning mentor. Every skill re
 
 ```
 /orchestrate-learn         ← reads history, shows progress, sets direction
+  └─ /review               ← 5-min warm-up: re-activates last session (skipped on first session)
   └─ /daily                ← sets today's goal and timed blocks
   └─ /socratic-tutor       ← theory with Socratic questions (understanding gate)
+  └─ /feynman              ← explain it back — required consolidation before practice
   └─ /hands-on             ← practice from confirmed resources (if applicable)
   └─ /memory-drill         ← Anki cards + mnemonics
-  └─ /notes                ← saves session, updates PROGRESS.md, commits
   └─ /examiner --session   ← gap check, marks goal ✅/🔄/❌
+  └─ /notes                ← saves session, updates PROGRESS.md, commits
 
 /interview-sim             ← run anytime after lessons to test yourself
   Modes:
@@ -85,5 +86,5 @@ study-notes/
 
 - No teaching without LEARNER.md
 - Every fact cites a confirmed resource — no invented examples
-- Every session ends with /notes + /examiner (so the next session knows where to start)
+- Every session ends with /examiner then /notes — in that order (examiner sets goal status, notes records it)
 - If a session goal was not achieved, /orchestrate-learn continues from there tomorrow
