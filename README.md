@@ -160,7 +160,7 @@ Each session file contains these sections (each skill owns its section — `/not
 ## Install
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/learnstack.git ~/.claude/skills/learnstack
+git clone https://github.com/EmanHerawy/learnstack.git ~/.claude/skills/learnstack
 cd ~/.claude/skills/learnstack && ./setup
 ```
 
